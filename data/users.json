@@ -1,0 +1,21 @@
+{
+  "notice": "Demo authentication only, not production security.",
+  "users": {
+    "oncall": {
+      "username": "oncall",
+      "role": "oncall",
+      "algorithm": "pbkdf2_sha256",
+      "iterations": 100000,
+      "salt": "37c6617c053ba0a8ad4b4170973974df",
+      "password_hash": "8ef02c0baf84596ae57f29a9e316329e209618dc04c14d1b68544a287ea5d506"
+    },
+    "reviewer": {
+      "username": "reviewer",
+      "role": "reviewer",
+      "algorithm": "pbkdf2_sha256",
+      "iterations": 100000,
+      "salt": "2bb620daa4df1270472a3392b6b4485e",
+      "password_hash": "caf71a4a9c55614c9c8d7ee205fe6cd8d452c027812820513bfc5e3cd7d45e7c"
+    }
+  }
+}

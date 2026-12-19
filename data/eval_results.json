@@ -1,0 +1,91 @@
+{
+  "generated_at": "2026-12-19T05:57:21Z",
+  "source_mode": "hindsight+sidecar",
+  "synthetic_data": true,
+  "summary": {
+    "memory_off_correct": 0,
+    "naive_recall_correct": 3,
+    "lore_correct": 6,
+    "total": 6
+  },
+  "cases": [
+    {
+      "id": "EVAL-01",
+      "service": "orders-api",
+      "type": "latency",
+      "expected": "SAFE TO REUSE",
+      "memory_off": "GENERIC (memory off)",
+      "memory_off_correct": false,
+      "naive_recall": "DON'T REPEAT",
+      "naive_recall_correct": false,
+      "lore": "SAFE TO REUSE",
+      "lore_score": 100,
+      "lore_correct": true
+    },
+    {
+      "id": "EVAL-02",
+      "service": "orders-api",
+      "type": "latency",
+      "expected": "DON'T REPEAT",
+      "memory_off": "GENERIC (memory off)",
+      "memory_off_correct": false,
+      "naive_recall": "DON'T REPEAT",
+      "naive_recall_correct": true,
+      "lore": "DON'T REPEAT",
+      "lore_score": 100,
+      "lore_correct": true
+    },
+    {
+      "id": "EVAL-03",
+      "service": "payments-api",
+      "type": "latency",
+      "expected": "RE-CHECK BEFORE REUSE",
+      "memory_off": "GENERIC (memory off)",
+      "memory_off_correct": false,
+      "naive_recall": "SAFE TO REUSE",
+      "naive_recall_correct": false,
+      "lore": "RE-CHECK BEFORE REUSE",
+      "lore_score": 45,
+      "lore_correct": true
+    },
+    {
+      "id": "EVAL-04",
+      "service": "search-indexer",
+      "type": "oom",
+      "expected": "DON'T REPEAT",
+      "memory_off": "GENERIC (memory off)",
+      "memory_off_correct": false,
+      "naive_recall": "DON'T REPEAT",
+      "naive_recall_correct": true,
+      "lore": "DON'T REPEAT",
+      "lore_score": 100,
+      "lore_correct": true
+    },
+    {
+      "id": "EVAL-05",
+      "service": "payments-api",
+      "type": "db-pool",
+      "expected": "DON'T REPEAT",
+      "memory_off": "GENERIC (memory off)",
+      "memory_off_correct": false,
+      "naive_recall": "DON'T REPEAT",
+      "naive_recall_correct": true,
+      "lore": "DON'T REPEAT",
+      "lore_score": 100,
+      "lore_correct": true
+    },
+    {
+      "id": "EVAL-06",
+      "service": "billing-worker",
+      "type": "deadlock",
+      "expected": "NO PRECEDENT, INVESTIGATE",
+      "memory_off": "GENERIC (memory off)",
+      "memory_off_correct": false,
+      "naive_recall": "DON'T REPEAT",
+      "naive_recall_correct": false,
+      "lore": "NO PRECEDENT, INVESTIGATE",
+      "lore_score": 0,
+      "lore_correct": true
+    }
+  ]
+}
