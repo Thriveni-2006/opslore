@@ -7,7 +7,7 @@ An on-call incident assistant with outcome-aware memory. It remembers which fixe
 ![Verdict: DON'T REPEAT, with condition differences](docs/screenshots/01-verdict.png)
 
 Demo video: https://youtu.be/Qqj_srrKQ5k
-Article: [ARTICLE_URL]
+Article: https://dev.to/thriveni2006/how-hindsight-stopped-my-on-call-agent-repeating-failed-fixes-37dp
 
 All incident data in this repository is synthetic.
 
@@ -233,4 +233,5 @@ tests/            unit tests
 - Hindsight: https://github.com/vectorize-io/hindsight
 - Docs: https://hindsight.vectorize.io/
 - What is agent memory: https://vectorize.io/what-is-agent-memory
+
 
