@@ -40,6 +40,8 @@ Principles:
 
 ## Architecture
 
+![OpsLore system architecture](docs/screenshots/09-architecture-detailed.png)
+
 ```mermaid
 flowchart LR
     A["Alert<br/>(app or Band room)"] --> B["OBSERVE<br/>service, traffic, memory,<br/>version, region"]
