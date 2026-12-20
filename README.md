@@ -1,4 +1,4 @@
-# OpsLore
+﻿# OpsLore
 
 **LORE: Log · Observe · Recall · Evaluate. Fix once. Verify always.**
 
@@ -6,7 +6,7 @@ An on-call incident assistant with outcome-aware memory. It remembers which fixe
 
 ![Verdict: DON'T REPEAT, with condition differences](docs/screenshots/01-verdict.png)
 
-Demo video: [VIDEO_URL]
+Demo video: https://youtu.be/Qqj_srrKQ5k
 Article: [ARTICLE_URL]
 
 All incident data in this repository is synthetic.
@@ -233,3 +233,4 @@ tests/            unit tests
 - Hindsight: https://github.com/vectorize-io/hindsight
 - Docs: https://hindsight.vectorize.io/
 - What is agent memory: https://vectorize.io/what-is-agent-memory
+
