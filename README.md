@@ -38,6 +38,22 @@ Principles:
 
 ![Memory on versus memory off](docs/screenshots/02-memory-off-vs-on.png)
 
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Alert<br/>(app or Band room)"] --> B["OBSERVE<br/>service, traffic, memory,<br/>version, region"]
+    B --> C["RECALL<br/>similar incidents +<br/>failed fixes"]
+    M[("Hindsight<br/>memory")] -. "recall" .-> C
+    C --> E["EVALUATE<br/>applicability score +<br/>condition diff"]
+    E --> V["VERDICT<br/>safe to reuse | re-check |<br/>DON'T REPEAT | no precedent"]
+    V --> H["HUMAN REVIEWER<br/>approves the outcome"]
+    H --> L["LOG<br/>retain outcome +<br/>conditions + tags"]
+    L --> M
+```
+
+Everything is advisory. LORE never executes anything: a human decides, and only a human-approved outcome is written back to Hindsight, so the next recall is smarter.
+
 ## How Hindsight is used
 
 Hindsight is the long-term memory of the agent. The integration is in `core/memory.py`.
@@ -146,7 +162,31 @@ python eval.py          # the small evaluation
 
 Demo accounts (demo only): `oncall / oncall123` and `reviewer / reviewer123`. Only the reviewer can approve outcomes.
 
-## Honest limitations
+## What makes it different
+
+Existing incident tools already recall past incidents. OpsLore is built around four narrower ideas:
+
+1. **Outcome-aware memory.** Every fix is stored with a verified result, including failures.
+2. **Condition-aware recall.** Recall finds candidates. An explicit score and a side-by-side diff decide whether the old fix applies today.
+3. **Failure-first retrieval.** A tag-filtered Hindsight recall makes sure failed fixes always reach the evaluator.
+4. **Honest abstention.** No precedent means "no precedent", never a guess.
+
+It is human-gated (only approved outcomes are learned) and measured (see Results).
+
+## Future and impact
+
+**Why it is feasible.** OpsLore is advisory and read-only, so it needs no production access to start. History can be loaded from postmortems, ticket exports and incident channels through the same `retain` call, and the Band agent works inside the rooms where on-call teams already coordinate.
+
+**Roadmap.**
+- Ingest real postmortems and ticket history.
+- Learn the score weights from outcomes instead of hand-setting them.
+- Add richer conditions such as dependencies and recent deploys.
+- Show a confidence level when only one precedent supports a verdict.
+- Integrate with the paging and chat tools teams already use.
+
+**Impact we would measure in a pilot:** repeat-failure rate, time to the first useful action, and onboarding time for new on-call engineers. We have not measured these on real incidents yet.
+
+## Scope and next steps
 
 - The data is synthetic: 10 incidents and 6 evaluation cases.
 - The applicability score is a hand-set heuristic, not learned from data.
