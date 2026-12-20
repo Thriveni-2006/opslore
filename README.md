@@ -11,6 +11,20 @@ Article: [ARTICLE_URL]
 
 All incident data in this repository is synthetic.
 
+## Why it is unique (in 30 seconds)
+
+> Other tools remember **what happened**. OpsLore remembers **whether the fix worked, and whether it still applies today**.
+
+| A typical incident memory | OpsLore |
+|---|---|
+| Recalls a similar past incident | Recalls similar incidents **and** failed fixes, on purpose |
+| Stores the fix | Stores the fix, its **verified outcome** and its **conditions** |
+| Trusts the closest match | Scores whether the old fix **applies today**, with a visible condition diff |
+| Always has an answer | **Abstains** when there is no precedent |
+| Learns from everything | Learns only from **human-approved** outcomes |
+| Hard to judge | **Measured**: plain recall 3/6, OpsLore 6/6 on a small synthetic check |
+
+
 ---
 
 ## The problem
