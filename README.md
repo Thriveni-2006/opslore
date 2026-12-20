@@ -1,88 +1,179 @@
-# Pahunch (पहुँच) — Reach on time. Know how sure we are.
+# OpsLore
 
-**Transport Stack Hackathon 2026 · Phase 1 · Problem 1: real-time bus traffic model + journey planner API**
-Author: Thriveni Reddicherla · Technical note: `Pahunch_Technical_Note.pdf`
+**LORE: Log · Observe · Recall · Evaluate. Fix once. Verify always.**
 
-Most apps give one number ("35 min"). Pahunch answers the question a commuter really has:
-**"When must I leave to reach by 9:30?"** It counts the **wait for the bus**, measures ride time from **real bus movement**, and says **how sure it is**, with a confidence level that was **tested on days the model never saw**.
+An on-call incident assistant with outcome-aware memory. It remembers which fixes worked, which failed, and under what conditions, and it checks whether an old fix still applies to today's incident before anyone repeats it.
 
-## Screenshots
-| Plan a trip | Answer with journey ribbon | Voice for non-readers |
+![Verdict: DON'T REPEAT, with condition differences](docs/screenshots/01-verdict.png)
+
+Demo video: [VIDEO_URL]
+Article: [ARTICLE_URL]
+
+All incident data in this repository is synthetic.
+
+---
+
+## The problem
+
+Incident notes record the fix that was applied. They rarely record whether it worked, or the conditions it ran under (traffic, memory pressure, version, region). A fix that worked at 1.0x traffic on one version can be the wrong move at 1.1x on the next. Engineers repeat fixes that already failed because the memory of the fix survives and the memory of the failure does not.
+
+Commercial incident tools already recall past incidents. OpsLore focuses on a narrower, testable idea: **applicability-aware memory**. Every stored fix carries a verified outcome and the conditions it ran under, and recall is followed by an explicit check of "does this still apply today?"
+
+## What it does
+
+| Step | Meaning |
+|---|---|
+| **L**og | Each incident is stored with its fix, verified outcome (success, failed, partial, unverified) and conditions. |
+| **O**bserve | The new alert's service, type, traffic, memory, version and region are read. |
+| **R**ecall | Hindsight is queried for similar incidents, and separately for failed fixes. |
+| **E**valuate | Old conditions are compared with today's and a verdict is returned. |
+
+Verdicts: `SAFE TO REUSE`, `RE-CHECK BEFORE REUSE`, `DON'T REPEAT`, `NO PRECEDENT, INVESTIGATE`, and `GENERIC (memory off)`.
+
+Principles:
+- It **abstains** when there is no precedent instead of guessing.
+- It **warns** when a similar fix failed before.
+- It **never executes anything**. A human decides.
+- It **learns only from human-approved outcomes**.
+
+![Memory on versus memory off](docs/screenshots/02-memory-off-vs-on.png)
+
+## How Hindsight is used
+
+Hindsight is the long-term memory of the agent. The integration is in `core/memory.py`.
+
+**Retain.** After an outcome is approved, the incident is written as a short factual sentence with tags:
+
+```python
+client.retain(
+    bank_id=BANK_ID,
+    content="Incident INC-102, orders-api latency. Fix: scale replicas from 4 to 8. "
+            "Outcome: failed. Conditions: traffic 1.0x, memory 98%, version v2.4, region ap-south.",
+    tags=["outcome:failed", "service:orders-api", "type:latency"],
+)
+```
+
+**Recall.** Each analysis makes two recall calls:
+
+```python
+# 1) semantic recall for similar incidents
+similar = client.recall(bank_id=BANK_ID, query=query, budget="low", max_tokens=1024)
+
+# 2) tag-filtered recall so failed fixes always surface
+failed = client.recall(
+    bank_id=BANK_ID, query="orders-api latency failed fix",
+    tags=["outcome:failed"], tags_match="any_strict", budget="low", max_tokens=768,
+)
+```
+
+Semantic ranking alone can bury a failed fix under many successful ones. The tag-filtered call makes sure failed fixes reach the evaluator. Results are de-duplicated, capped at 12 facts, mapped back to structured incident records, and compared with the current conditions.
+
+**Learning loop.** A reviewer approves an outcome, it is retained in Hindsight, and the next recall uses it. The Learning view shows this.
+
+**Fallback.** If Hindsight is unreachable, OpsLore falls back to a local JSON store and says so in the interface.
+
+`core/memory.py` also contains a `reflect` helper for service-level lessons.
+
+![Hindsight calls and timings](docs/screenshots/03-hindsight-calls.png)
+
+## Applicability score (0 to 100)
+
+A hand-set heuristic, not a learned model:
+
+| Factor | Weight | Tolerance |
 |---|---|---|
-| ![Plan](docs/screenshots/1-plan.png) | ![Answer](docs/screenshots/2-answer.png) | ![Voice](docs/screenshots/3-voice.png) |
+| Memory pressure | 35 | within 15 points |
+| Traffic | 25 | within 50% |
+| Version | 20 | same minor version |
+| Region | 10 | same region |
+| Service and type | 10 | exact |
 
-| Pick the time with pictures | Offline mode | Stop card / SMS |
-|---|---|---|
-| ![Time](docs/screenshots/4-time.png) | ![Offline](docs/screenshots/5-offline.png) | ![Card](docs/screenshots/6-card.png) |
+For a failed precedent, a high score means "today matches the failed fix closely", so the verdict is `DON'T REPEAT`. The interface labels the gauge accordingly.
 
-## How it fits together
-**1 Data in** (DTC bus GPS + GTFS) → **2 Learn** (snap pings to routes, time each stop pass, learn ride + wait spreads by hour and day type, learn a safety margin) → **3 Answer** (find stops, direct + one change, simulate wait + ride, leave-by + confidence) → **4 Reach everyone** (API, screen + map, voice, SMS, stop card, offline pack). Full diagram: `Pahunch_Technical_Note.pdf`.
+## Results
 
-## Results (days the model never saw)
-| Test day | Ride-time error (min) | "Plan for" was enough |
-|---|---|---|
-| 8 Oct | 3.43 | 89% |
-| 9 Oct | 3.24 | 91% |
-| 12 Oct | 3.67 | 80% |
-| 13 Oct | 3.64 | 93% |
-| 14 Oct | 3.25 | 89% |
-| **5 days, 78,840 trips** | **3.45** | **88%** (80–93%) |
+A small check on 6 held-out synthetic cases (`python eval.py`, results in `data/eval_results.json`):
 
-- Timetable error averages 5.93 min and the all-day average 4.80 min, so Pahunch is lower on every day.
-- 14 Oct (25 routes, 15,770 trips): plan enough at 8:00 95%, 13:00 84%, 18:00 86%, 22:00 89%.
-- **Routes without GPS:** a city-wide speed "pulse" learned from GPS routes scales their timetable. Hiding one route at a time: 90% coverage vs 49% for the raw timetable, error 6.19 → 5.37 min. These answers are always marked *estimated* with low confidence.
-- **Change of bus:** `python -m leavewise.validate_transfers` replays real two-bus trips on a held-out day and writes `transfer_report.md`.
-- **Google Maps:** it cannot show past dates, so this is a sanity check only: 13 trips, 8 within 12 min.
-- **Live check:** we replayed a past day with a live-position adjustment and saw no gain, so it is off by default. There is no live bus feed in this prototype.
+| Mode | Correct verdicts |
+|---|---|
+| Memory off | 0 / 6 (by design: generic mode never gives a specific verdict) |
+| Naive top-recall | 3 / 6 |
+| OpsLore | 6 / 6 |
 
-## What is different
-1. **Leave-by, not just duration.** Wait + ride are simulated together; the plan uses the 90th percentile plus a learned safety margin.
-2. **Honest confidence.** 🙂 / 😐 / 😟 from data volume and spread, each with a measured on-time rate.
-3. **One table, many doors.** The same table feeds the API, the screen, a printable stop card, a 160-character SMS and an operator view.
-4. **For people who cannot read.** Speak start and destination in Hindi or English, hear the answer, confirm with ✔ / ✘; picture time buttons, exact-time clock, week strip, "use my location".
-5. **Offline.** "Pocket Pahunch" plans direct trips on the phone from a downloaded pack; `/selftest.html` compares it with the server.
-6. **Sells nothing.** No tickets, payments or login; no personal data kept.
+This is a sanity check on synthetic data, not a benchmark. The meaningful comparison is naive recall versus OpsLore.
 
-## Method in short
-- GPS `route_id` matches GTFS `route_id`. Each bus's pings are projected onto its GTFS route line (numpy), noise removed: duplicates, pings >80 m off the line, speed jumps >108 km/h, backward movement.
-- Stop pass times are interpolated; passes across gaps >240 s or >1.5 km are **discarded, not guessed**.
-- Ride and wait spreads per route-direction, stop pair, hour (±1 h) and day type. Wait comes from observed gaps between buses.
-- Fallback ladder when data is thin: same hour & day type → same day type → all days → timetable × city pulse → distance at 14 km/h. The level used is returned as `basis`.
-- Coverage: 26 routes with GPS history measured; all 2,497 route-directions (6,845 stops) answerable.
+![Learning and evaluation](docs/screenshots/05-learning-eval.png)
+
+## Band integration
+
+`band_agent.py` runs LORE as a remote agent in a Band room (band-sdk, LangGraph adapter, Groq). Tools:
+
+- `analyze_incident`: runs the same recall and evaluation pipeline as the app.
+- `ask_memory`: answers from Hindsight recall, and says "no precedent" when nothing matches.
+- `record_outcome`: stages a draft only. A human reviewer must reply `APPROVE INC-xxx` before anything is written to memory.
+
+![LORE in a Band room](docs/screenshots/06-band-room.png)
+
+Run it: `python band_agent.py`, add the agent to a room, and mention `@LORE`.
 
 ## Run it
-Python 3.11. In the project folder:
+
 ```
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
-python -m leavewise.app --data data --passes passes
 ```
-Open **http://127.0.0.1:8000** in Chrome (voice needs Chrome and internet). Tests: `python -m pytest -q tests`.
 
-Optional steps:
+Create a `.env` file (never commit it):
+
 ```
-python -m leavewise.export_pack --data data --passes passes                      # offline pack
-python -m leavewise.validate --data data --passes passes --holdout 2026-10-14   # validation_report.md
-python -m leavewise.validate_transfers --data data --passes passes --holdout 2026-10-14
-python -m leavewise.pulse --data data --passes passes                            # city pulse
-python -m leavewise.network_prep --gtfs GTFS_DIR --out data                      # all-route network
+HINDSIGHT_BASE_URL=
+HINDSIGHT_API_KEY=
+GROQ_API_KEY=
+BAND_AGENT_ID=
+BAND_AGENT_KEY=
 ```
-Raw GPS `.db` files are not in this repo; `data/` and `passes/` hold the processed results.
 
-## API
-| Endpoint | Purpose |
-|---|---|
-| `GET /api/journeys?from=LAT,LNG&to=LAT,LNG&date=2026-10-14&arrive_by=09:30` | options: `leave_by`, walk, boarding stop, route, alight stop, transfers, typical and plan-for minutes, `confidence`, `n_observations`, `basis`, `on_time_rate`, `measured` |
-| same with `&depart=08:30` | arrival-time options |
-| `/api/search?q=` | stop-name search |
-| `/api/voice_match` | match a spoken name (Hindi or English) to stops |
-| `/api/sms` | ≤160-character answer (`lang=hi` for Hindi) |
-| `/api/card`, `/api/operator` | printable stop card; route × hour reliability |
-| `/api/shape`, `/api/stops`, `/api/examples`, `/api/health`, `/pack.json` | support |
+Then:
 
-`from` / `to` also accept `stop:<stop_id>` or a stop name.
+```
+python seed.py          # stores 10 synthetic incidents in Hindsight (run once)
+streamlit run app.py    # the web app on http://localhost:8501
+python band_agent.py    # optional: the Band agent
+pytest -q               # 13 tests
+python eval.py          # the small evaluation
+```
 
-## Where it grows next
-Live feed blended for the next bus; GPS history for more routes (lifts "estimated" answers to measured); more than one change; SMS/IVR for feature phones; reliability scores for operators; any city with GTFS + GPS can reuse it.
+Demo accounts (demo only): `oncall / oncall123` and `reviewer / reviewer123`. Only the reviewer can approve outcomes.
 
-## Credits
-pandas, numpy, Flask, Leaflet + OpenStreetMap. Data: Delhi Transport Stack (JICA / Chartr / IIIT Delhi).
+## Honest limitations
+
+- The data is synthetic: 10 incidents and 6 evaluation cases.
+- The applicability score is a hand-set heuristic, not learned from data.
+- The evaluation is tiny and is a sanity check, not a benchmark.
+- The login is a demo (PBKDF2 hashing), not production authentication.
+- The language model sometimes adds generic suggestions beyond the tool output. Those are not from memory.
+- Free-tier rate limits on the language model can slow replies.
+- One workflow and one persona by design: on-call incident response.
+
+## Tech stack
+
+Hindsight (agent memory), Groq (`openai/gpt-oss-120b`, fallback `qwen/qwen3-32b`; Whisper for voice input), Streamlit, Band (band-sdk with LangGraph), Python.
+
+## Project layout
+
+```
+app.py            Streamlit app
+band_agent.py     Band remote agent
+seed.py           stores the synthetic incidents
+eval.py           small evaluation
+core/             memory, comparison, decision, chat, audit, voice
+data/             synthetic incidents and results
+tests/            unit tests
+```
+
+## Learn more
+
+- Hindsight: https://github.com/vectorize-io/hindsight
+- Docs: https://hindsight.vectorize.io/
+- What is agent memory: https://vectorize.io/what-is-agent-memory
